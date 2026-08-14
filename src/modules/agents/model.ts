@@ -4,8 +4,8 @@ import type { Response as OpenAIResponse } from "openai/resources/responses/resp
 
 import { getOpenAiClient } from "@/lib/openai";
 
-import { buildCeoInput, buildResearchInput, buildSynthesisInput, CEO_POLICY, CEO_RESPONSE_SCHEMA, RESEARCH_POLICY, RESEARCH_RESPONSE_SCHEMA } from "./prompts";
-import type { CeoAnswer, GroundingContext, GroundingSource, ModelResult, ResearchAnswer } from "./runtime-types";
+import { buildCeoInput, buildResearchInput, buildSpecialistInput, buildSynthesisInput, CEO_POLICY, CEO_RESPONSE_SCHEMA, CMO_POLICY, CMO_RESPONSE_SCHEMA, RESEARCH_POLICY, RESEARCH_RESPONSE_SCHEMA, SALES_POLICY, SALES_RESPONSE_SCHEMA } from "./prompts";
+import type { CeoAnswer, CmoAnswer, GroundingContext, GroundingSource, ModelResult, ResearchAnswer, SalesAnswer } from "./runtime-types";
 
 type ResponseLike = OpenAIResponse;
 
@@ -76,4 +76,20 @@ export async function askResearch(args: { query: string; model: string; maxOutpu
     args.timeoutMs,
   );
   return { data: parseJson<ResearchAnswer>(response), sources: webSourcesOf(response), usage: usageOf(response) };
+}
+
+async function askStructuredSpecialist<T>(args: { objective: string; context: unknown; model: string; maxOutputTokens: number; timeoutMs: number; instructions: string; schemaName: string; schema: Record<string, unknown> }): Promise<ModelResult<T>> {
+  const response = await withTimeout(
+    (signal) => getOpenAiClient().responses.create({ model: args.model, instructions: args.instructions, input: buildSpecialistInput(args.objective, args.context), reasoning: { effort: "low" }, max_output_tokens: args.maxOutputTokens, text: { format: { type: "json_schema", name: args.schemaName, strict: true, schema: args.schema } } }, { signal, timeout: args.timeoutMs, maxRetries: 0 }),
+    args.timeoutMs,
+  );
+  return { data: parseJson<T>(response), sources: [], usage: usageOf(response) };
+}
+
+export function askCmo(args: { objective: string; context: unknown; model: string; maxOutputTokens: number; timeoutMs: number }) {
+  return askStructuredSpecialist<CmoAnswer>({ ...args, instructions: CMO_POLICY, schemaName: "cmo_draft_outputs", schema: CMO_RESPONSE_SCHEMA });
+}
+
+export function askSales(args: { objective: string; context: unknown; model: string; maxOutputTokens: number; timeoutMs: number }) {
+  return askStructuredSpecialist<SalesAnswer>({ ...args, instructions: SALES_POLICY, schemaName: "sales_strategy_output", schema: SALES_RESPONSE_SCHEMA });
 }

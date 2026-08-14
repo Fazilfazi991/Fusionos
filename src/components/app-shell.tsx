@@ -32,15 +32,15 @@ const primaryNav: Array<{ href: string; label: string; icon: IconName }> = [
 ];
 
 const operatingNav: Array<{ href?: string; label: string; icon: IconName }> = [
-  { href: "/workspace#priorities", label: "Tasks", icon: "tasks" },
+  { href: "/tasks", label: "Tasks", icon: "tasks" },
   { label: "Schedule", icon: "calendar" },
   { label: "Tools", icon: "tools" },
 ];
 
 const businessNav: Array<{ href?: string; label: string; icon: IconName }> = [
-  { label: "Lead Pipeline", icon: "leads" },
+  { href: "/leads", label: "Lead Pipeline", icon: "leads" },
   { label: "Content Analytics", icon: "analytics" },
-  { label: "Content", icon: "content" },
+  { href: "/content", label: "Content", icon: "content" },
 ];
 
 const knowledgeNav: Array<{ href: string; label: string; icon: IconName }> = [

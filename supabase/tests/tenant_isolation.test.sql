@@ -1,6 +1,6 @@
 begin;
 
-select plan(59);
+select plan(67);
 
 create or replace function private.test_raises(p_statement text, p_state text)
 returns boolean
@@ -220,12 +220,12 @@ select is((select review_status::text from public.shared_memories where id = '52
 reset role;
 select ok(private.test_missing_fact_source(), 'Accepted factual memory without provenance is blocked');
 select is((select count(*)::integer from public.memory_sources where memory_id = '52000000-0000-4000-8000-000000000001'), 1, 'Accepted factual memory retains provenance');
-select is((select count(*)::integer from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' and table_name in ('organizations','organization_members','roles','role_permissions','member_roles','ventures','agents','agent_configurations','knowledge_documents','knowledge_chunks','shared_memories','memory_sources','audit_logs','agent_conversations','agent_tasks','agent_runs','agent_messages','agent_message_sources')), 0, 'Anonymous role has no application table grants');
+select is((select count(*)::integer from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' and table_name in ('organizations','organization_members','roles','role_permissions','member_roles','ventures','agents','agent_configurations','knowledge_documents','knowledge_chunks','shared_memories','memory_sources','audit_logs','agent_conversations','agent_tasks','agent_runs','agent_messages','agent_message_sources','commercial_research_outputs','agent_task_handoffs','content_outputs','leads','opportunities','sales_objections','lead_activities','commercial_events')), 0, 'Anonymous role has no application table grants');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
-select is((select count(*)::integer from public.permissions), 20, 'Authenticated members can read the bounded permission catalog');
+select is((select count(*)::integer from public.permissions), 22, 'Authenticated members can read the bounded permission catalog');
 
 reset role;
 insert into public.agent_conversations (id, organization_id, created_by_user_id, title)
@@ -249,6 +249,22 @@ values
   ('64000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000001', 'https://example.com/a', 'A source'),
   ('64000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '63000000-0000-4000-8000-000000000002', 'https://example.com/b', 'B source');
 
+insert into public.agent_tasks (id, organization_id, conversation_id, requested_by_user_id, assigned_agent_id, title, instructions)
+values ('61000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '44000000-0000-4000-8000-000000000001', 'B target task', 'B handoff target');
+insert into public.leads (id, organization_id, company, industry, country, status, created_by_user_id)
+values ('65000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', 'Tenant B Clinic', 'Healthcare', 'UAE', 'qualified', '20000000-0000-4000-8000-000000000001');
+insert into public.opportunities (id, organization_id, lead_id, estimated_value, probability, stage, created_by_user_id)
+values ('66000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '65000000-0000-4000-8000-000000000002', 10000, 40, 'qualified', '20000000-0000-4000-8000-000000000001');
+insert into public.sales_objections (id, organization_id, lead_id, opportunity_id, objection, stage, recorded_by_user_id)
+values ('67000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '65000000-0000-4000-8000-000000000002', '66000000-0000-4000-8000-000000000002', 'Implementation time', 'qualified', '20000000-0000-4000-8000-000000000001');
+insert into public.content_outputs (id, organization_id, task_id, run_id, created_by_agent_id, output_type, title, body)
+values ('68000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '61000000-0000-4000-8000-000000000002', '62000000-0000-4000-8000-000000000002', '44000000-0000-4000-8000-000000000001', 'brief', 'Tenant B brief', '{"content":"private"}');
+insert into public.agent_task_handoffs (id, organization_id, conversation_id, source_task_id, source_run_id, target_task_id, created_by_agent_id, handoff_type, objective, context_snapshot)
+values ('69000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000002', '61000000-0000-4000-8000-000000000002', '62000000-0000-4000-8000-000000000002', '61000000-0000-4000-8000-000000000003', '44000000-0000-4000-8000-000000000001', 'ceo_to_specialist', 'Tenant B objective', '{"private":true}');
+
+select is((select count(*)::integer from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity and relname in ('commercial_research_outputs','agent_task_handoffs','content_outputs','leads','opportunities','sales_objections','lead_activities','commercial_events')), 8, 'RLS is enabled on every Batch 3 tenant table');
+select is((select count(distinct tablename)::integer from pg_policies where schemaname = 'public' and tablename in ('commercial_research_outputs','agent_task_handoffs','content_outputs','leads','opportunities','sales_objections','lead_activities','commercial_events')), 8, 'Every Batch 3 tenant table has an explicit RLS policy');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -257,7 +273,15 @@ select is((select count(*)::integer from public.agent_tasks where organization_i
 select is((select count(*)::integer from public.agent_runs where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B runs');
 select is((select count(*)::integer from public.agent_messages where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B messages');
 select is((select count(*)::integer from public.agent_message_sources where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B message sources');
+select is((select count(*)::integer from public.leads where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B leads');
+select is((select count(*)::integer from public.content_outputs where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B content outputs');
+select is((select count(*)::integer from public.opportunities where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B opportunities');
+select is((select count(*)::integer from public.sales_objections where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B objections');
+select is((select count(*)::integer from public.agent_task_handoffs where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B task handoffs');
 select ok(private.test_raises($q$insert into public.agent_tasks (organization_id, conversation_id, requested_by_user_id, assigned_agent_id, title, instructions) values ('00000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '44000000-0000-4000-8000-000000000001', 'Cross tenant', 'Denied')$q$, '23503'), 'Composite foreign key blocks a cross-tenant assigned agent');
+
+reset role;
+select ok(private.test_raises($q$insert into public.content_outputs (organization_id, task_id, run_id, created_by_agent_id, output_type, title, body) values ('00000000-0000-4000-8000-000000000001', '61000000-0000-4000-8000-000000000002', '62000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000003', 'brief', 'Cross tenant', '{}')$q$, '23503'), 'Composite foreign keys block Tenant B Research or run context from Tenant A content');
 
 reset role;
 set local role authenticated;

@@ -23,7 +23,7 @@ export default async function WorkspacePage() {
     supabase.from("agent_tasks").select("id,title,status,created_at,error_code,agents!agent_tasks_organization_id_assigned_agent_id_fkey(name)").eq("organization_id", current.id).order("created_at", { ascending: false }).limit(12),
   ]);
 
-  const messages = (messageRows ?? []).map((message) => {
+  const messages = (messageRows ?? []).flatMap((message) => {
     let content = message.content;
     let answer;
     if (message.role === "assistant") {
@@ -32,10 +32,10 @@ export default async function WorkspacePage() {
         if (isCeoAnswer(parsed)) {
           answer = parsed;
           content = parsed.answer;
-        }
-      } catch { /* Preserve legacy and specialist messages. */ }
+        } else return [];
+      } catch { return []; }
     }
-    return { id: message.id, role: message.role as "user" | "assistant", content, answer, sources: message.agent_message_sources.map((source) => ({ title: source.title ?? "Source", url: source.source_uri ?? undefined })), modality: message.modality, createdAt: message.created_at };
+    return [{ id: message.id, role: message.role as "user" | "assistant", content, answer, sources: message.agent_message_sources.map((source) => ({ title: source.title ?? "Source", url: source.source_uri ?? undefined })), modality: message.modality, createdAt: message.created_at }];
   });
   const tasks = (taskRows ?? []).map((task) => ({ id: task.id, title: task.title, status: task.status, createdAt: task.created_at, errorCode: task.error_code, agentName: task.agents.name }));
 
