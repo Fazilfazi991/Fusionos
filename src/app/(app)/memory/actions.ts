@@ -73,7 +73,7 @@ export async function reviewMemoryAction(formData: FormData) {
   const { data, error } = await supabase.rpc("review_memory", {
     p_decision: decision,
     p_memory_id: memoryId,
-    p_rejection_reason: rejectionReason,
+    p_rejection_reason: rejectionReason ?? undefined,
   });
 
   if (error || !data?.length) {

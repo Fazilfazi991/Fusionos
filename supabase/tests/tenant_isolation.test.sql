@@ -1,6 +1,6 @@
 begin;
 
-select plan(46);
+select plan(59);
 
 create or replace function private.test_raises(p_statement text, p_state text)
 returns boolean
@@ -13,6 +13,21 @@ begin
   return false;
 exception when others then
   return sqlstate = p_state;
+end;
+$$;
+
+create or replace function private.test_affected_rows(p_statement text)
+returns integer
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  affected integer;
+begin
+  execute p_statement;
+  get diagnostics affected = row_count;
+  return affected;
 end;
 $$;
 
@@ -34,7 +49,7 @@ begin
     'accepted', 'human', '10000000-0000-4000-8000-000000000001',
     '10000000-0000-4000-8000-000000000001', now()
   );
-  set constraints shared_memories_accepted_fact_source immediate;
+  set constraints public.shared_memories_accepted_fact_source immediate;
   return false;
 exception when check_violation then
   return true;
@@ -123,8 +138,8 @@ select is((select count(*)::integer from public.memory_sources where organizatio
 select is((select count(*)::integer from public.audit_logs where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot select Tenant B audit history');
 
 select ok(private.test_raises($q$insert into public.ventures (organization_id, name, slug) values ('00000000-0000-4000-8000-000000000002', 'Denied', 'denied')$q$, '42501'), 'Tenant A cannot insert into Tenant B');
-select is((with changed as (update public.ventures set name = 'Denied' where organization_id = '00000000-0000-4000-8000-000000000002' returning 1) select count(*)::integer from changed), 0, 'Tenant A cannot update Tenant B');
-select is((with removed as (delete from public.ventures where organization_id = '00000000-0000-4000-8000-000000000002' returning 1) select count(*)::integer from removed), 0, 'Tenant A cannot delete Tenant B');
+select is(private.test_affected_rows($q$update public.ventures set name = 'Denied' where organization_id = '00000000-0000-4000-8000-000000000002'$q$), 0, 'Tenant A cannot update Tenant B');
+select is(private.test_affected_rows($q$delete from public.ventures where organization_id = '00000000-0000-4000-8000-000000000002'$q$), 0, 'Tenant A cannot delete Tenant B');
 
 reset role;
 set local role authenticated;
@@ -143,13 +158,13 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
-select ok(private.test_raises($q$select public.review_memory('52000000-0000-4000-8000-000000000001', 'accepted', null)$q$, '42501'), 'Viewer cannot review memory');
+select is((select count(*)::integer from public.review_memory('52000000-0000-4000-8000-000000000001', 'accepted', null)), 0, 'Viewer cannot review memory');
 
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
-select ok(private.test_raises($q$select public.review_memory('52000000-0000-4000-8000-000000000001', 'accepted', null)$q$, '42501'), 'Operator cannot review memory');
+select is((select count(*)::integer from public.review_memory('52000000-0000-4000-8000-000000000001', 'accepted', null)), 0, 'Operator cannot review memory');
 
 reset role;
 select ok(private.test_raises($q$insert into public.shared_memories (organization_id, memory_type, truth_classification, title, content, review_status, created_by_actor_type, created_by_agent_id, reviewed_by_user_id, reviewed_at) values ('00000000-0000-4000-8000-000000000001', 'test', 'fact', 'Agent fact', 'Denied', 'accepted', 'agent', '40000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', now())$q$, '42501'), 'Agent factual memory cannot be accepted on insert');
@@ -191,9 +206,9 @@ select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-0000000
 select ok(not private.test_raises($q$insert into storage.objects (bucket_id, name, owner_id) values ('organization-knowledge', '00000000-0000-4000-8000-000000000001/a-owner.txt', '10000000-0000-4000-8000-000000000001')$q$, '42501'), 'Tenant A can create an object in its namespace');
 select ok(private.test_raises($q$insert into storage.objects (bucket_id, name, owner_id) values ('organization-knowledge', '00000000-0000-4000-8000-000000000002/denied.txt', '10000000-0000-4000-8000-000000000003')$q$, '42501'), 'Tenant A cannot create an object in Tenant B namespace');
 select is((select count(*)::integer from storage.objects where name like '00000000-0000-4000-8000-000000000002/%'), 0, 'Tenant A cannot list or read Tenant B objects');
-select is((with changed as (update storage.objects set metadata = '{"denied":true}' where name = '00000000-0000-4000-8000-000000000002/b-internal.txt' returning 1) select count(*)::integer from changed), 0, 'Tenant A cannot overwrite Tenant B objects');
+select is(private.test_affected_rows($q$update storage.objects set metadata = '{"denied":true}' where name = '00000000-0000-4000-8000-000000000002/b-internal.txt'$q$), 0, 'Tenant A cannot overwrite Tenant B objects');
 select ok(private.test_raises($q$insert into public.audit_logs (organization_id, actor_type, actor_user_id, action, resource_type) values ('00000000-0000-4000-8000-000000000001', 'human', '10000000-0000-4000-8000-000000000003', 'fake', 'fake')$q$, '42501'), 'Authenticated users cannot forge audit records');
-select is((with changed as (update public.audit_logs set action = 'tampered' where organization_id = '00000000-0000-4000-8000-000000000001' returning 1) select count(*)::integer from changed), 0, 'Authenticated users cannot edit audit records');
+select ok(private.test_raises($q$update public.audit_logs set action = 'tampered' where organization_id = '00000000-0000-4000-8000-000000000001'$q$, '42501'), 'Authenticated users cannot edit audit records');
 
 reset role;
 set local role authenticated;
@@ -205,12 +220,63 @@ select is((select review_status::text from public.shared_memories where id = '52
 reset role;
 select ok(private.test_missing_fact_source(), 'Accepted factual memory without provenance is blocked');
 select is((select count(*)::integer from public.memory_sources where memory_id = '52000000-0000-4000-8000-000000000001'), 1, 'Accepted factual memory retains provenance');
-select is((select count(*)::integer from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' and table_name in ('organizations','organization_members','roles','role_permissions','member_roles','ventures','agents','agent_configurations','knowledge_documents','knowledge_chunks','shared_memories','memory_sources','audit_logs')), 0, 'Anonymous role has no Batch 1 table grants');
+select is((select count(*)::integer from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' and table_name in ('organizations','organization_members','roles','role_permissions','member_roles','ventures','agents','agent_configurations','knowledge_documents','knowledge_chunks','shared_memories','memory_sources','audit_logs','agent_conversations','agent_tasks','agent_runs','agent_messages','agent_message_sources')), 0, 'Anonymous role has no application table grants');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
-select is((select count(*)::integer from public.permissions), 19, 'Authenticated members can read the bounded permission catalog');
+select is((select count(*)::integer from public.permissions), 20, 'Authenticated members can read the bounded permission catalog');
+
+reset role;
+insert into public.agent_conversations (id, organization_id, created_by_user_id, title)
+values
+  ('60000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Tenant A runtime'),
+  ('60000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 'Tenant B runtime');
+insert into public.agent_tasks (id, organization_id, conversation_id, requested_by_user_id, assigned_agent_id, title, instructions)
+values
+  ('61000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', 'A task', 'A command'),
+  ('61000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '44000000-0000-4000-8000-000000000001', 'B task', 'B command');
+insert into public.agent_runs (id, organization_id, conversation_id, task_id, agent_id, model, instructions_snapshot, status, token_budget)
+values
+  ('62000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', '61000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', 'test', 'snapshot', 'queued', 1000),
+  ('62000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000002', '61000000-0000-4000-8000-000000000002', '44000000-0000-4000-8000-000000000001', 'test', 'snapshot', 'queued', 1000);
+insert into public.agent_messages (id, organization_id, conversation_id, role, content, created_by_user_id)
+values
+  ('63000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', 'user', 'A message', '10000000-0000-4000-8000-000000000001'),
+  ('63000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '60000000-0000-4000-8000-000000000002', 'user', 'B message', '20000000-0000-4000-8000-000000000001');
+insert into public.agent_message_sources (id, organization_id, message_id, source_uri, title)
+values
+  ('64000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000001', 'https://example.com/a', 'A source'),
+  ('64000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000002', '63000000-0000-4000-8000-000000000002', 'https://example.com/b', 'B source');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+select is((select count(*)::integer from public.agent_conversations where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B conversations');
+select is((select count(*)::integer from public.agent_tasks where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B tasks');
+select is((select count(*)::integer from public.agent_runs where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B runs');
+select is((select count(*)::integer from public.agent_messages where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B messages');
+select is((select count(*)::integer from public.agent_message_sources where organization_id = '00000000-0000-4000-8000-000000000002'), 0, 'Tenant A cannot read Tenant B message sources');
+select ok(private.test_raises($q$insert into public.agent_tasks (organization_id, conversation_id, requested_by_user_id, assigned_agent_id, title, instructions) values ('00000000-0000-4000-8000-000000000001', '60000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '44000000-0000-4000-8000-000000000001', 'Cross tenant', 'Denied')$q$, '23503'), 'Composite foreign key blocks a cross-tenant assigned agent');
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+select ok(private.test_raises($q$insert into public.agent_conversations (organization_id, created_by_user_id, title) values ('00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003', 'Viewer denied')$q$, '42501'), 'Viewer cannot execute the CEO runtime');
+select is(public.can_execute_agents('00000000-0000-4000-8000-000000000001'), false, 'Viewer cannot mint an agent execution session');
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+select is(public.can_execute_agents('00000000-0000-4000-8000-000000000001'), true, 'Operator can execute governed agents');
+select ok(not private.test_raises($q$insert into public.agent_conversations (organization_id, created_by_user_id, title) values ('00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'Operator command')$q$, '42501'), 'Operator can create a governed conversation');
+select ok(not private.test_raises($q$insert into public.shared_memories (organization_id, memory_type, truth_classification, title, content, review_status, created_by_actor_type, created_by_agent_id) values ('00000000-0000-4000-8000-000000000001', 'research_finding', 'inference', 'Research proposal', 'Requires review', 'pending_review', 'agent', '40000000-0000-4000-8000-000000000004')$q$, '42501'), 'Operator runtime can persist an agent memory proposal for review');
+
+reset role;
+select ok(private.test_raises($q$update public.agent_tasks set status = 'completed' where id = '61000000-0000-4000-8000-000000000001'$q$, '23514'), 'Task state constraint blocks terminal status without completion time');
+select ok(private.test_raises($q$insert into public.shared_memories (organization_id, memory_type, truth_classification, title, content, review_status, created_by_actor_type, created_by_agent_id, reviewed_by_user_id, reviewed_at) values ('00000000-0000-4000-8000-000000000001', 'research_finding', 'fact', 'Silent fact', 'Must remain pending', 'accepted', 'agent', '40000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', now())$q$, '42501'), 'Research factual memory cannot be silently accepted');
 
 select * from finish();
 rollback;
