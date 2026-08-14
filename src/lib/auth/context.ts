@@ -16,11 +16,13 @@ export async function requireUser() {
     redirect("/login");
   }
 
-  return { supabase, userId };
+  const email = typeof data.claims.email === "string" ? data.claims.email : "Authenticated user";
+
+  return { email, supabase, userId };
 }
 
 export async function getOrganizationContext() {
-  const { supabase, userId } = await requireUser();
+  const { email, supabase, userId } = await requireUser();
   const { data: organizations, error } = await supabase
     .from("organizations")
     .select("id,name,slug")
@@ -41,5 +43,5 @@ export async function getOrganizationContext() {
     organizations.find((organization) => organization.id === requestedId) ??
     organizations[0];
 
-  return { current, organizations, supabase, userId };
+  return { current, email, organizations, supabase, userId };
 }
