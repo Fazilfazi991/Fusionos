@@ -7,6 +7,7 @@ export type IconName =
   | "arrow"
   | "calendar"
   | "command"
+  | "compute"
   | "content"
   | "database"
   | "document"
@@ -29,6 +30,7 @@ const paths: Record<IconName, React.ReactNode> = {
   arrow: <><path d="m9 18 6-6-6-6" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
   command: <><path d="M9 6h6M9 18h6M6 9v6M18 9v6" /><rect x="3" y="3" width="18" height="18" rx="5" /></>,
+  compute: <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3M8 9h8v6H8z" /></>,
   content: <><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" /></>,
   database: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7" /></>,
   document: <><path d="M6 2h8l4 4v16H6zM14 2v5h5M9 12h6M9 16h6" /></>,

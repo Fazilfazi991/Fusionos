@@ -1,0 +1,3 @@
+import { apiErrorResponse } from "@/lib/auth/api-context";
+import { authenticateWorker } from "@/lib/workers/server";
+export async function POST(request: Request) { try { const { client, worker } = await authenticateWorker(request); await client.rpc("recover_expired_worker_jobs", { p_organization_id: worker.organization_id }); const { data, error } = await client.rpc("claim_worker_job", { p_organization_id: worker.organization_id, p_worker_id: worker.id }); if (error) throw new Error("JOB_CLAIM_FAILED"); return Response.json({ job: data }); } catch (error) { return apiErrorResponse(error); } }

@@ -7,6 +7,31 @@
   | Json[]
 
 export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       agent_configurations: {
@@ -1844,6 +1869,268 @@ export type Database = {
           },
         ]
       }
+      worker_capabilities: {
+        Row: {
+          capability: string
+          detected_at: string
+          enabled: boolean
+          id: string
+          metadata: Json
+          organization_id: string
+          version: string | null
+          worker_id: string
+        }
+        Insert: {
+          capability: string
+          detected_at?: string
+          enabled?: boolean
+          id?: string
+          metadata?: Json
+          organization_id: string
+          version?: string | null
+          worker_id: string
+        }
+        Update: {
+          capability?: string
+          detected_at?: string
+          enabled?: boolean
+          id?: string
+          metadata?: Json
+          organization_id?: string
+          version?: string | null
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_capabilities_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_capabilities_organization_id_worker_id_fkey"
+            columns: ["organization_id", "worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      worker_job_events: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: number
+          job_id: string
+          metadata: Json
+          organization_id: string
+          worker_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          event_type: string
+          id?: never
+          job_id: string
+          metadata?: Json
+          organization_id: string
+          worker_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: never
+          job_id?: string
+          metadata?: Json
+          organization_id?: string
+          worker_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_job_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_job_events_organization_id_job_id_fkey"
+            columns: ["organization_id", "job_id"]
+            isOneToOne: false
+            referencedRelation: "worker_jobs"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "worker_job_events_organization_id_worker_id_fkey"
+            columns: ["organization_id", "worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      worker_jobs: {
+        Row: {
+          assigned_worker_id: string | null
+          cancelled_at: string | null
+          claimed_at: string | null
+          completed_at: string | null
+          created_at: string
+          created_by_agent_id: string | null
+          error: Json | null
+          failed_at: string | null
+          id: string
+          job_type: string
+          lease_expires_at: string | null
+          max_retries: number
+          organization_id: string
+          payload: Json
+          priority: number
+          queued_at: string
+          required_capabilities: string[]
+          result: Json | null
+          retry_count: number
+          started_at: string | null
+          status: Database["public"]["Enums"]["worker_job_status"]
+          updated_at: string
+        }
+        Insert: {
+          assigned_worker_id?: string | null
+          cancelled_at?: string | null
+          claimed_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by_agent_id?: string | null
+          error?: Json | null
+          failed_at?: string | null
+          id?: string
+          job_type: string
+          lease_expires_at?: string | null
+          max_retries?: number
+          organization_id: string
+          payload?: Json
+          priority?: number
+          queued_at?: string
+          required_capabilities?: string[]
+          result?: Json | null
+          retry_count?: number
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["worker_job_status"]
+          updated_at?: string
+        }
+        Update: {
+          assigned_worker_id?: string | null
+          cancelled_at?: string | null
+          claimed_at?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by_agent_id?: string | null
+          error?: Json | null
+          failed_at?: string | null
+          id?: string
+          job_type?: string
+          lease_expires_at?: string | null
+          max_retries?: number
+          organization_id?: string
+          payload?: Json
+          priority?: number
+          queued_at?: string
+          required_capabilities?: string[]
+          result?: Json | null
+          retry_count?: number
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["worker_job_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_jobs_organization_id_assigned_worker_id_fkey"
+            columns: ["organization_id", "assigned_worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "worker_jobs_organization_id_created_by_agent_id_fkey"
+            columns: ["organization_id", "created_by_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "worker_jobs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workers: {
+        Row: {
+          architecture: string | null
+          cpu: string | null
+          created_at: string
+          disabled_at: string | null
+          display_name: string
+          hostname: string | null
+          id: string
+          last_heartbeat_at: string | null
+          operating_system: string | null
+          organization_id: string
+          ram_mb: number | null
+          registered_at: string
+          status: Database["public"]["Enums"]["worker_status"]
+          token_hash: string
+          updated_at: string
+          worker_code: string
+        }
+        Insert: {
+          architecture?: string | null
+          cpu?: string | null
+          created_at?: string
+          disabled_at?: string | null
+          display_name: string
+          hostname?: string | null
+          id?: string
+          last_heartbeat_at?: string | null
+          operating_system?: string | null
+          organization_id: string
+          ram_mb?: number | null
+          registered_at?: string
+          status?: Database["public"]["Enums"]["worker_status"]
+          token_hash: string
+          updated_at?: string
+          worker_code: string
+        }
+        Update: {
+          architecture?: string | null
+          cpu?: string | null
+          created_at?: string
+          disabled_at?: string | null
+          display_name?: string
+          hostname?: string | null
+          id?: string
+          last_heartbeat_at?: string | null
+          operating_system?: string | null
+          organization_id?: string
+          ram_mb?: number | null
+          registered_at?: string
+          status?: Database["public"]["Enums"]["worker_status"]
+          token_hash?: string
+          updated_at?: string
+          worker_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workers_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1852,6 +2139,43 @@ export type Database = {
       can_execute_agents: {
         Args: { p_organization_id: string }
         Returns: boolean
+      }
+      claim_worker_job: {
+        Args: { p_organization_id: string; p_worker_id: string }
+        Returns: {
+          assigned_worker_id: string | null
+          cancelled_at: string | null
+          claimed_at: string | null
+          completed_at: string | null
+          created_at: string
+          created_by_agent_id: string | null
+          error: Json | null
+          failed_at: string | null
+          id: string
+          job_type: string
+          lease_expires_at: string | null
+          max_retries: number
+          organization_id: string
+          payload: Json
+          priority: number
+          queued_at: string
+          required_capabilities: string[]
+          result: Json | null
+          retry_count: number
+          started_at: string | null
+          status: Database["public"]["Enums"]["worker_job_status"]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "worker_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      recover_expired_worker_jobs: {
+        Args: { p_organization_id: string }
+        Returns: number
       }
       review_memory: {
         Args: {
@@ -2009,6 +2333,14 @@ export type Database = {
         | "cmo_to_sales"
         | "ceo_to_specialist"
       venture_status: "active" | "paused" | "archived"
+      worker_job_status:
+        | "queued"
+        | "claimed"
+        | "running"
+        | "completed"
+        | "failed"
+        | "cancelled"
+      worker_status: "online" | "offline" | "busy" | "disabled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2134,6 +2466,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       actor_type: ["human", "agent", "system"],
@@ -2242,6 +2577,15 @@ export const Constants = {
         "ceo_to_specialist",
       ],
       venture_status: ["active", "paused", "archived"],
+      worker_job_status: [
+        "queued",
+        "claimed",
+        "running",
+        "completed",
+        "failed",
+        "cancelled",
+      ],
+      worker_status: ["online", "offline", "busy", "disabled"],
     },
   },
 } as const

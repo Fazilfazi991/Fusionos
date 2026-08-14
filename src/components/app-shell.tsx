@@ -33,6 +33,7 @@ const primaryNav: Array<{ href: string; label: string; icon: IconName }> = [
 
 const operatingNav: Array<{ href?: string; label: string; icon: IconName }> = [
   { href: "/tasks", label: "Tasks", icon: "tasks" },
+  { href: "/workers", label: "Compute", icon: "compute" },
   { label: "Schedule", icon: "calendar" },
   { label: "Tools", icon: "tools" },
 ];

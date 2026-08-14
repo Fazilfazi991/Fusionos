@@ -48,6 +48,10 @@ npm run check
 
 Domain behavior belongs under `src/modules`; infrastructure adapters belong under `src/lib`; cross-domain types belong under `src/types`. Database changes are reviewed migrations under `supabase/migrations`, paired with tenant-isolation tests under `supabase/tests`. Frontend filtering, route middleware, organization cookies, and model prompts are never authorization boundaries.
 
+## Batch 2 local worker
+
+Workers communicate only with the Fusion AI OS HTTP server using a unique machine token; they have no Supabase credentials. Batch 2 supports only `ping`, `system_info`, and `echo_test`—never raw commands or executable paths. See [the Windows worker guide](apps/worker/README.md) for provisioning and LAN port guidance.
+
 ## Batch 1 routes
 
 - `/login` — email/password authentication
