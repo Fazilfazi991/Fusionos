@@ -35,6 +35,34 @@ exists (
 
 RLS tests must create two organizations and prove that a member, admin, agent service path, and unauthenticated client cannot read, insert, update, delete, link, search, or subscribe across the boundary. Test guessed IDs, cross-tenant foreign keys, vector-search RPCs, views, Storage paths, and Realtime if enabled.
 
+Batch 1 explicitly grants authenticated access table by table and grants no Batch 1 public-table privileges to `anon`. All 14 exposed tables have RLS enabled. The global `permissions` catalog has an authenticated read-only policy; every tenant-owned table uses membership/permission predicates. The private helper schema is not exposed through the Data API.
+
+## Final Batch 1 RBAC
+
+| Permission | Owner | Admin | Operator | Viewer |
+| --- | :---: | :---: | :---: | :---: |
+| `organization.read` | ✓ | ✓ | ✓ | ✓ |
+| `organization.manage` | ✓ |  |  |  |
+| `members.read` | ✓ | ✓ | ✓ |  |
+| `members.manage` | ✓ | ✓ |  |  |
+| `ventures.read` | ✓ | ✓ | ✓ | ✓ |
+| `ventures.manage` | ✓ | ✓ | ✓ |  |
+| `agents.read` | ✓ | ✓ | ✓ | ✓ |
+| `agents.manage` | ✓ | ✓ |  |  |
+| `knowledge.read` | ✓ | ✓ | ✓ | ✓ |
+| `knowledge.read_confidential` | ✓ | ✓ | ✓ |  |
+| `knowledge.read_restricted` | ✓ | ✓ |  |  |
+| `knowledge.manage` | ✓ | ✓ | ✓ |  |
+| `memory.read` | ✓ | ✓ | ✓ | ✓ |
+| `memory.read_confidential` | ✓ | ✓ | ✓ |  |
+| `memory.read_restricted` | ✓ | ✓ |  |  |
+| `memory.create` | ✓ | ✓ | ✓ |  |
+| `memory.review` | ✓ | ✓ |  |  |
+| `memory.manage` | ✓ | ✓ |  |  |
+| `audit.read` | ✓ | ✓ |  |  |
+
+Pending memories are visible only to their human creator or members with `memory.review`/`memory.manage`, subject to sensitivity permission. Accepted memories follow normal memory-read sensitivity rules.
+
 ## Agent authorization
 
 Agents are principals with delegated capabilities, not database users with broad credentials. The orchestrator supplies only tools present in an active `agent_tool_grant`. Each tool has a fixed server-side executor and JSON input schema. Every invocation checks:
@@ -65,6 +93,8 @@ Low risk can auto-run only when an administrator explicitly enables it for that 
 
 Log who or what read sensitive data; created, changed, accepted, rejected, or superseded memory; made a recommendation; requested an action; approved/rejected it; and executed it. Actor attribution supports user, agent+run, system service, and impersonating administrator. Include organization, resource, purpose, outcome, correlation/causation, timestamps, and policy/config version. Application roles receive insert-only access through a controlled function; they cannot update or delete audit records.
 
+Batch 1 audit triggers record membership, role, permission-grant, role-assignment, document, and memory changes. The governed semantic retrieval function records retrieval purpose and scope. Authenticated roles have no audit insert/update/delete grants; Owner and Admin can read their own tenant audit rows. Supabase Auth's own logs remain the source for low-level login events.
+
 ## Operational assumptions
 
 - No anonymous product access in V1.
@@ -72,3 +102,7 @@ Log who or what read sensitive data; created, changed, accepted, rejected, or su
 - Sessions are short enough for risk profile; sensitive operations revalidate current identity/membership rather than trusting stale claims.
 - Secrets are rotated and production logs never contain raw tokens, prompts with secrets, or full third-party payloads by default.
 - Backups, recovery objectives, residency, retention, legal hold, and customer export/deletion obligations must be chosen before production onboarding.
+
+## Known Batch 1 verification constraint
+
+The SQL files pass PostgreSQL parser validation, but local migration/RLS/Storage execution requires Docker Desktop or Podman. Neither runtime is installed in the current environment, so the 46-test pgTAP suite is checked in but not yet accepted as passing. Batch 1 must not be treated as security-complete until `supabase db reset`, `supabase test db`, and database advisors pass locally.

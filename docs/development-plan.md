@@ -2,7 +2,7 @@
 
 Each batch must end with typecheck, lint, tests appropriate to the change, and a production build. Security-sensitive database batches also require RLS/advisor review and explicit cross-tenant tests.
 
-## Batch 1 — Tenant and memory foundation
+## Batch 1 — Tenant and memory foundation (implemented, database acceptance pending)
 
 Build only the trustworthy substrate:
 
@@ -18,7 +18,9 @@ Build only the trustworthy substrate:
 
 Acceptance: two test tenants cannot cross-read/write/link/search; an authorized member can create a source-backed fact and a labeled inference; source provenance and creator attribution survive retrieval; no secret-key client reaches browser code.
 
-## Batch 2 — First governed agent loop
+Implementation is present in migrations, seed data, application routes, and pgTAP tests. Application checks pass. Database acceptance remains pending because the current machine lacks Docker/Podman and cannot start local Supabase.
+
+## Proposed Batch 2 — First governed agent loop
 
 - implement tasks, runs, messages, structured outputs, usage/cost tracking, and run cancellation;
 - implement OpenAI server adapter and configuration snapshots;
@@ -26,6 +28,8 @@ Acceptance: two test tenants cannot cross-read/write/link/search; an authorized 
 - launch Research Agent first, producing proposed memories that require human review;
 - add prompt-injection defenses, token budgets, timeouts, and evaluation fixtures;
 - then add CEO read/recommend/delegate behavior without external side effects.
+
+Before any Batch 2 implementation, finish the Batch 1 local gate: reset migrations/seeds, run all 46 database tests, run advisors, regenerate TypeScript database types from the running schema, and fix every finding.
 
 Acceptance: a Research run has reproducible configuration/provenance, cannot access another tenant, cannot call ungranted tools, and can only propose—not silently canonize—facts.
 

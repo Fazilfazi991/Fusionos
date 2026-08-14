@@ -1,6 +1,6 @@
 # Proposed database and domain model
 
-This is the Batch 0 logical model. Batch 1 should turn the approved core subset into migrations and generated TypeScript types. Use lowercase snake_case, `timestamptz`, explicit check constraints, indexed foreign keys, and time-ordered UUIDs if the selected Supabase Postgres image supports them; otherwise use UUID v4 initially and revisit only with evidence. Every tenant-owned table below has a non-null `organization_id` with a foreign key to `organizations.id`.
+This document now reflects the Batch 1 migration model. The implementation uses UUID v4 locally, lowercase snake_case, `timestamptz`, explicit check constraints, indexed foreign keys, and non-null `organization_id` on tenant-owned tables.
 
 ## Tenancy and RBAC
 
@@ -52,11 +52,13 @@ Risk is computed from the catalog baseline plus operation, data sensitivity, des
 | `memory_sources` | Provenance edge: organization, memory, source type, source table/id or URL, document/chunk/message/event link, citation locator/quote hash, observed_at, added_by. One memory may have many sources. |
 | `knowledge_documents` | Source document metadata: organization, venture, storage object path, title, MIME type, checksum, source system, owner, processing status, retention/expiry, timestamps. Store files in organization-prefixed private buckets. |
 | `knowledge_chunks` | Search unit: organization, document, venture, department, ordinal, text, token count, metadata, embedding model/version, `halfvec(1536)` or model-compatible vector, timestamps. |
-| `memory_access_policies` | Optional future row-level sharing rules beyond organization membership: agent/member/role, venture, department, sensitivity ceiling, read/write action. Do not add until baseline roles prove insufficient. |
+| `memory_access_policies` | Deferred. Batch 1 uses role permissions and sensitivity-specific read capabilities rather than adding a second policy language. |
 
 `assertion_type` is one of fact, inference, opinion, recommendation. Facts must have at least one acceptable source and source-backed language. Inferences and opinions must retain their originating facts/sources but remain visibly classified. `confidence` means evidential/model confidence; `importance` means business relevance. They are independent values between 0 and 1.
 
 Embedding is an index, not the canonical memory. Changing embedding models creates a new embedding version and re-index operation, never a rewrite of source text. Begin with hybrid keyword/vector retrieval and add HNSW only after representative scale; include `organization_id` in retrieval filtering before ranking.
+
+The Batch 1 vector column is `extensions.vector(1536)`, matching the locked `text-embedding-3-small` default. Application defaults are centralized in `src/config/embedding.ts`; each chunk persists `embedding_model`, `embedding_dimensions`, `content_hash`, and `embedded_content_hash`. Retrieval excludes embeddings whose embedded hash no longer matches canonical content.
 
 ## Business, decisions, and workflow
 
@@ -84,3 +86,7 @@ Embedding is an index, not the canonical memory. Changing embedding models creat
 A plain foreign key on `venture_id` does not prove that the venture belongs to the row's organization. Tenant-owned relationships should use composite uniqueness on `(organization_id, id)` and composite foreign keys such as `(organization_id, venture_id) -> ventures(organization_id, id)`. Apply this pattern to agent, task, run, memory, document, workflow, integration, and business-entity relationships. Index every foreign key and common RLS/filter prefix, typically `(organization_id, ...)`.
 
 Soft deletion is appropriate only where recovery or legal retention requires it. Operational/event/audit records should be immutable or terminal-state records, not casually deleted. Define explicit retention by data class rather than adding `deleted_at` everywhere.
+
+## Implemented Batch 1 tables
+
+`organizations`, `organization_members`, `permissions`, `roles`, `role_permissions`, `member_roles`, `ventures`, `agents`, `agent_configurations`, `knowledge_documents`, `knowledge_chunks`, `shared_memories`, `memory_sources`, and `audit_logs` are created by the three Batch 1 migrations. Tasks, runs, messages, tools, actions, workflows, integrations, notifications, business entities/events, and decisions remain deliberately deferred.

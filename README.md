@@ -1,6 +1,6 @@
 # Fusion AI OS
 
-Production-oriented Batch 0 foundation for Fusion Ventures' multi-tenant AI Business Operating System. This repository currently contains the application shell and implementation-ready architecture. It does **not** create Supabase projects, connect production credentials, run agents, or deploy infrastructure.
+Tenant, authorization, knowledge, and governed-memory foundation for Fusion Ventures' multi-tenant AI Business Operating System. Batch 1 remains local-only: it does **not** create or link a hosted Supabase project, run autonomous agents, connect external integrations, or deploy infrastructure.
 
 ## Stack
 
@@ -11,21 +11,25 @@ Production-oriented Batch 0 foundation for Fusion Ventures' multi-tenant AI Busi
 
 ## Local setup
 
-Prerequisites: Node.js 22+ and npm.
+Prerequisites: Node.js 22+, npm, and Docker Desktop or Podman for the local Supabase stack.
 
 ```bash
 npm install
 copy .env.example .env.local
+npx supabase start
+npx supabase db reset
 npm run dev
 ```
 
-The Batch 0 landing page does not require valid service credentials. Do not place real secrets in `.env.example` or any committed file.
+Use the local values printed by `supabase status` in `.env.local`. Do not place real secrets in `.env.example` or any committed file. Public signup is disabled; local-only login fixtures are defined in `supabase/seed.sql`.
 
 ## Quality gates
 
 ```bash
 npm run typecheck
 npm run lint
+npm run test
+npm run test:db
 npm run build
 # or all three
 npm run check
@@ -38,7 +42,16 @@ npm run check
 - [Security and RLS](docs/security.md)
 - [Phased development plan](docs/development-plan.md)
 - [Batch 0 decisions](docs/decisions.md)
+- [Batch 1 handoff](docs/batch-1-handoff.md)
 
 ## Current repository boundaries
 
-Domain behavior belongs under `src/modules`; infrastructure adapters belong under `src/lib`; cross-domain types belong under `src/types`. Database changes must be reviewed migrations under `supabase/migrations`, paired with tenant-isolation tests under `supabase/tests`. Frontend filtering, route middleware, and model prompts are never authorization boundaries.
+Domain behavior belongs under `src/modules`; infrastructure adapters belong under `src/lib`; cross-domain types belong under `src/types`. Database changes are reviewed migrations under `supabase/migrations`, paired with tenant-isolation tests under `supabase/tests`. Frontend filtering, route middleware, organization cookies, and model prompts are never authorization boundaries.
+
+## Batch 1 routes
+
+- `/login` — email/password authentication
+- `/workspace` — authenticated organization context and summary
+- `/knowledge` — document registration/upload, metadata, and archival
+- `/memory` — manual sourced memory creation and review
+- `/search` — accepted-memory full-text and governed semantic retrieval

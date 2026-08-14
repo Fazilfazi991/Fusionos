@@ -1,6 +1,6 @@
 # Fusion AI OS architecture
 
-Status: Batch 0 decision record. This document describes the target safe V1; it does not imply that the database or integrations exist yet.
+Status: Updated for the Batch 1 local implementation. No hosted database or integration exists.
 
 ## Product boundary
 
@@ -55,6 +55,8 @@ Shared memory is a governed knowledge layer. `shared_memories` contains the huma
 
 Facts require source provenance. Inferences, opinions, and recommendations are explicitly labeled and cannot silently become facts. An agent can propose a memory from structured output; a policy determines whether it is accepted automatically, reviewed, or rejected. Authorized agents retrieve memory through an organization-scoped service that applies venture, department, sensitivity, expiry, and confidence filters before hybrid search.
 
+Batch 1 implements this as `shared_memories`, `memory_sources`, `knowledge_documents`, and `knowledge_chunks`. Accepted facts are protected by a deferred database constraint requiring provenance. Agent-authored facts must begin `pending_review`; actor identity and tenant attribution are immutable. Embeddings are stored only on chunks with their model, dimensions, canonical content hash, and embedded-content hash.
+
 ### Work and governance
 
 `decisions` records executive conclusions and their supporting evidence. `action_requests` represents a proposed side effect. `approvals` captures human decisions independently from action execution. `workflows` and `workflow_runs` model repeatable orchestration. Business entities/events form a flexible operational event spine for leads, companies, opportunities, campaigns, and measurements while dedicated domain tables can be added when behavior stabilizes.
@@ -74,6 +76,15 @@ Activity logs are user-facing timeline events. Audit logs are security/complianc
 7. Structured output is persisted as messages, recommendations, business events, or proposed memories with provenance.
 8. A memory acceptance policy validates assertion type, sources, confidence, sensitivity, and expiry before making it retrievable.
 9. Outcomes feed business events and analytics, closing the learning loop.
+
+## Batch 1 request flow
+
+1. The Next.js Proxy refreshes Supabase cookies and validates JWT claims with `getClaims()`.
+2. The authenticated layout queries organizations through RLS. The organization cookie is only a preference; it is accepted only if the RLS-filtered query returns that organization.
+3. Knowledge and memory server actions use the caller-scoped SSR client. They never use a secret/service-role client.
+4. Document uploads use `organization-knowledge/<organization-id>/...`; Storage RLS independently verifies `knowledge.manage` for that path.
+5. Semantic search embeds a query server-side and calls the tenant-scoped `search_knowledge` RPC. The private definer function revalidates identity, permission, venture, sensitivity, embedding shape, and result count before filtering by organization and ranking.
+6. Retrieval returns chunk/document/provenance identifiers and writes an audit event. It does not generate an AI answer.
 
 ## Repository structure
 

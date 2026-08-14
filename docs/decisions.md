@@ -1,5 +1,16 @@
 # Batch 0 decisions and open questions
 
+## Locked by Batch 1
+
+- Tenant creation is admin/onboarding-only; public self-service tenancy is disabled.
+- Human roles are Owner, Admin, Operator, and Viewer. Executive/department labels belong to agents, not human RBAC.
+- Sensitivity levels are public, internal, confidential, and restricted; organizational memory defaults to internal.
+- Human-authored facts may be accepted only with provenance and review authority. Agent-authored facts always begin pending review.
+- Embeddings default to `text-embedding-3-small` at 1536 dimensions, with centralized configuration and per-chunk model/dimension/hash metadata.
+- V1 authentication is email/password without MFA. Signup is disabled in local configuration.
+- No automated destructive retention exists in Batch 1; document and memory history favors archive semantics.
+- Shared-database tenancy and local Supabase remain the only Batch 1 topology.
+
 ## Decisions
 
 1. **Modular monolith first.** One Next.js/Vercel application and one Supabase project are the V1 unit. This minimizes operational surface while modules preserve future extraction paths.
@@ -31,6 +42,8 @@
 6. Retention: raw agent messages, uploaded documents, audit logs, expired memory, and deleted-tenant timelines.
 7. Tenant topology promise: is shared infrastructure acceptable for initial external customers, and what conditions require a dedicated project?
 8. Initial authentication: email magic link, password, Google/Microsoft SSO, and whether MFA is required for approvers.
+
+These Batch 0 questions were resolved by the locked Batch 1 brief. Remaining implementation choices were made conservatively: Admin can manage members, ventures, agents, knowledge, memory review, and audit but cannot change organization/RBAC definitions; Operator can manage ventures and knowledge and create memory but cannot review memory or manage agents; Viewer is non-sensitive read-only.
 
 ## Must decide before external actions or production
 

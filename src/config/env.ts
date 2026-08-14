@@ -3,6 +3,7 @@ type Environment = Readonly<{
   openAiApiKey: string;
   openAiAgentModel: string;
   openAiEmbeddingModel: string;
+  openAiEmbeddingDimensions: number;
   supabasePublishableKey: string;
   supabaseSecretKey: string;
   supabaseUrl: string;
@@ -24,11 +25,20 @@ function requireServerValue(name: string): string {
 }
 
 export function getServerEnvironment(): Environment {
+  const embeddingDimensions = Number(
+    requireServerValue("OPENAI_EMBEDDING_DIMENSIONS"),
+  );
+
+  if (!Number.isInteger(embeddingDimensions) || embeddingDimensions <= 0) {
+    throw new Error("OPENAI_EMBEDDING_DIMENSIONS must be a positive integer.");
+  }
+
   return {
     appUrl: requireServerValue("APP_URL"),
     openAiApiKey: requireServerValue("OPENAI_API_KEY"),
     openAiAgentModel: requireServerValue("OPENAI_AGENT_MODEL"),
     openAiEmbeddingModel: requireServerValue("OPENAI_EMBEDDING_MODEL"),
+    openAiEmbeddingDimensions: embeddingDimensions,
     supabasePublishableKey: requireServerValue("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"),
     supabaseSecretKey: requireServerValue("SUPABASE_SECRET_KEY"),
     supabaseUrl: requireServerValue("NEXT_PUBLIC_SUPABASE_URL"),

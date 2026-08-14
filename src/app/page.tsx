@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Home() {
   const agents = ["CEO", "Research", "CMO", "Sales", "Analyst"];
 
@@ -28,6 +30,7 @@ export default function Home() {
                 </span>
               ))}
             </div>
+            <Link href="/login" className="mt-8 inline-flex rounded-xl bg-[#b9f46b] px-5 py-3 text-sm font-semibold text-[#07110f]">Open secure workspace</Link>
           </div>
 
           <div className="relative rounded-3xl border border-white/10 bg-[#0d1a17] p-6 shadow-2xl shadow-black/30 sm:p-8">
